@@ -1,0 +1,8 @@
+#!/bin/sh
+# Lists the theme in LuCI, and selects it the first time it is installed.
+if [ -z "$(uci -q get luci.themes.DeadSec)" ]; then
+	uci set luci.themes.DeadSec=/luci-static/deadsec
+	uci set luci.main.mediaurlbase=/luci-static/deadsec
+	uci commit luci
+fi
+exit 0

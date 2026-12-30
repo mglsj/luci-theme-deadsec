@@ -1,0 +1,30 @@
+#!/usr/bin/ucode
+// How this router is doing, for the Home page of the other router. Read-only and without a login,
+// so it holds no connected devices, addresses, Wi-Fi names or passwords.
+'use strict';
+import { connect } from 'ubus';
+import { readfile } from 'fs';
+
+// Only pages from the home network may read it, not websites open in the same browser
+const origin = getenv('HTTP_ORIGIN') ?? '';
+if (!match(origin, /^https?:\/\/((10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9.]+|[a-z0-9-]+(\.lan)?)(:[0-9]+)?$/)) {
+	print('Status: 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nFor the Home page of another router only.\n');
+	exit(0);
+}
+
+const bus = connect();
+const board = bus.call('system', 'board') ?? {}, info = bus.call('system', 'info') ?? {};
+const cpu = map(slice(split(trim(split(readfile('/proc/stat') ?? '', '\n')[0]), /[ ]+/), 1, 9), v => +v);
+const wifi = bus.call('usteer', 'local_info') ?? {};
+const radios = [];
+
+for (let id, ap in wifi) {
+	const stats = bus.call('network.device', 'status', { name: replace(id, 'hostapd.', '') })?.statistics;
+	push(radios, { id, freq: ap.freq, devices: ap.n_assoc, rx: stats?.rx_bytes, tx: stats?.tx_bytes });
+}
+
+print('Content-Type: application/json\r\nCache-Control: no-store\r\nVary: Origin\r\nAccess-Control-Allow-Origin: ', origin, '\r\n\r\n', {
+	name: board.hostname, model: board.model, uptime: info.uptime, load: info.load?.[0], memory: info.memory, cpu, radios,
+	layout: json(readfile('/etc/board.json') ?? '{}')?.switch?.switch0?.ports ?? [],
+	ports: bus.call('luci', 'getSwconfigPortState', { switch: 'switch0' })?.result ?? []
+}, '\n');

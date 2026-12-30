@@ -1,0 +1,104 @@
+{%
+	import { getuid, getspnam } from 'luci.core';
+	import { cursor } from 'uci';
+
+	// LuCI adds this to every script address. Its date is the same in every image of one OpenWrt version,
+	// so without the hash browsers keep an older image's pages.
+	pkgs_update_time += '-@HASH@';
+
+	const board = ubus.call('system', 'board');
+	const host = striptags(board?.hostname ?? 'OpenWrt');
+	const chosen = cursor().get('luci', 'deadsec', 'accent');
+	const accent = chosen in [ 'green', 'orange', 'purple', 'cyan' ] ? chosen : 'blue';
+	const title = dispatched?.title ? striptags(_(dispatched.title)) : null;
+
+	// Read once per page on the router itself, so the status line costs no extra requests.
+	const wan = blank_page ? null : ubus.call('network.interface.wan', 'status');
+	const span = (s) => s >= 86400 ? sprintf('%dd %dh', s / 86400, s % 86400 / 3600) : sprintf('%dh %dm', s / 3600, s % 3600 / 60);
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-accent="{{ accent }}">
+<head>
+<meta charset="utf-8">
+<title>{{ host }}{{ title ? ` | ${title}` : '' }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="{{ media }}/style.css?v=@HASH@">
+<link rel="icon" href="{{ media }}/icon.svg">
+{% if (node?.css): %}
+<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
+{% endif %}
+{% if (css): %}
+<style>{{ css }}</style>
+{% endif %}
+<script>
+	// Before anything is drawn: light or dark if chosen here, and the shape of the menu
+	const deadsecMode = () => document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('deadsec-mode') ?? 'dark';
+	const deadsecNav = () => document.documentElement.dataset.nav = matchMedia('(width <= 700px)').matches ? 'bar' :
+		matchMedia('(width <= 1180px)').matches || localStorage.getItem('deadsec-nav') == 'rail' ? 'rail' : 'wide';
+	deadsecMode();
+	deadsecNav();
+	const deadsecMotion = () => {
+		const paused = localStorage.getItem('deadsec-motion') == 'off';
+		document.documentElement.toggleAttribute('data-still', paused);
+		const button = document.getElementById('motion-toggle'), box = document.querySelector('#login .motion input');
+		if (button) {
+			button.title = paused ? 'Resume motion' : 'Pause motion';
+			button.setAttribute('aria-label', button.title);
+		}
+		if (box)
+			box.checked = paused;
+	};
+	deadsecMotion();
+	addEventListener('DOMContentLoaded', () => {
+		deadsecMotion();
+		const toggle = () => {
+			localStorage.setItem('deadsec-motion', document.documentElement.hasAttribute('data-still') ? 'on' : 'off');
+			deadsecMotion();
+		};
+		document.getElementById('motion-toggle')?.addEventListener('click', toggle);
+		document.querySelector('#login .motion input')?.addEventListener('change', toggle);
+	});
+	addEventListener('storage', deadsecMotion);
+	addEventListener('resize', deadsecNav);
+	addEventListener('storage', deadsecMode);
+</script>
+<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+<script src="{{ resource }}/cbi.js"></script>
+</head>
+<body class="lang_{{ dispatcher.lang }}{{ blank_page ? ' blank' : '' }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+{% if (!blank_page): %}
+<header>
+	<a class="brand" href="/" title="{{ host }}"><i class="i-router"></i><span>{{ host }}</span></a>
+	<nav id="crumbs" aria-label="Page"><span>{{ title }}</span></nav>
+	<div id="indicators"></div>
+	<a id="status" href="{{ dispatcher.build_url('admin/status/overview') }}" title="{{ wan?.up ? 'Internet up for ' + span(wan.uptime) + ' when this page loaded' : 'Overview' }}">
+		<b class="{{ wan && !wan.up ? 'bad' : 'good' }}">{{ host }}</b> <span>{{ wan && !wan.up ? 'Internet down' : striptags(board?.model ?? '') }}</span>
+	</a>
+	<button id="search" type="button" title="Search pages"><i class="i-search"></i><span>Search</span><kbd>Ctrl K</kbd></button>
+	<button id="motion-toggle" type="button" title="Pause motion" aria-label="Pause motion"><i class="i-motion"></i></button>
+	<button id="mode" type="button" title="Light or dark" aria-label="Light or dark"><i class="i-mode"></i></button>
+	<a id="logout" href="{{ dispatcher.build_url('admin/logout') }}" title="{{ _('Log out') }}" aria-label="{{ _('Log out') }}"><i class="i-out"></i></a>
+</header>
+<nav id="sidebar" aria-label="Menu"><ul></ul><button id="nav-size" type="button" title="Collapse or expand the menu"><i class="i-side"></i><span>Collapse menu</span></button></nav>
+<main id="maincontent">
+	{% if (getuid() == 0 && getspnam('root')?.pwdp === ''): %}
+	<div class="alert-message warning">
+		<h4>{{ _('No password set!') }}</h4>
+		<p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
+		{% if (dispatcher.lookup('admin/system/admin')): %}
+		<p><a class="btn" href="{{ dispatcher.build_url('admin/system/admin') }}">{{ _('Go to password configuration...') }}</a></p>
+		{% endif %}
+	</div>
+	{% endif %}
+	{% if (board?.rootfs_type == 'initramfs'): %}
+	<div class="alert-message warning">
+		<h4>{{ _('System running in recovery (initramfs) mode.') }}</h4>
+		<p>{{ _('No changes to settings will be stored and are lost after rebooting. This mode should only be used to install a firmware upgrade') }}</p>
+	</div>
+	{% endif %}
+	<noscript><div class="alert-message warning"><h4>{{ _('JavaScript required!') }}</h4></div></noscript>
+	<div id="tabmenu"></div>
+{% endif %}

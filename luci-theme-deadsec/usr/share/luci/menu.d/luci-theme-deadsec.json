@@ -1,0 +1,20 @@
+{
+	"admin/home": {
+		"title": "Dashboard",
+		"order": 1,
+		"action": { "type": "view", "path": "deadsec/home" },
+		"depends": { "acl": [ "luci-mod-status-index" ] }
+	},
+	"admin/system/accent": {
+		"title": "Accent color",
+		"order": 2,
+		"action": { "type": "view", "path": "deadsec/accent" },
+		"depends": { "acl": [ "luci-theme-deadsec-accent" ] }
+	},
+	"admin/network/wifi": {
+		"title": "Wi-Fi password",
+		"order": 14,
+		"action": { "type": "view", "path": "deadsec/wifi" },
+		"depends": { "acl": [ "luci-mod-network-config" ], "uci": { "wireless": { "@wifi-iface": true } } }
+	}
+}

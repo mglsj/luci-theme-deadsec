@@ -1,0 +1,8 @@
+/out/
+*.apk
+*.bin
+*.tar.gz
+/CLAUDE.local.md
+/.claude/settings.local.json
+__pycache__/
+node_modules/

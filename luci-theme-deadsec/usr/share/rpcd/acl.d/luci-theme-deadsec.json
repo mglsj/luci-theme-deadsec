@@ -1,0 +1,17 @@
+{
+	"luci-theme-deadsec": {
+		"description": "Read processor use for the Home page",
+		"read": {
+			"file": { "/proc/stat": [ "read" ] },
+			"ubus": { "file": [ "read" ] }
+		}
+	},
+	"luci-theme-deadsec-accent": {
+		"description": "Choose the accent color",
+		"read": { "uci": [ "luci" ] },
+		"write": {
+			"uci": [ "luci" ],
+			"ubus": { "uci": [ "add", "set", "commit" ] }
+		}
+	}
+}

@@ -1,0 +1,17 @@
+{% include('header', { blank_page: true }) %}
+<main id="login">
+	<div class="skull" aria-hidden="true"></div>
+	<h1>{{ striptags(ubus.call('system', 'board')?.hostname ?? 'OpenWrt') }}</h1>
+	<form method="post">
+		{% if (fuser): %}
+		<div class="alert-message error" role="alert">{{ _('Invalid username and/or password! Please try again.') }}</div>
+		{% endif %}
+		<label for="luci_username">{{ _('Username') }}</label>
+		<input name="luci_username" id="luci_username" type="text" autocomplete="username" value="{{ entityencode(duser, true) }}">
+		<label for="luci_password">{{ _('Password') }}</label>
+		<input name="luci_password" id="luci_password" type="password" autocomplete="current-password" autofocus>
+		<button class="btn cbi-button-positive important">{{ _('Log in') }}</button>
+	</form>
+	<label class="motion"><input type="checkbox">{{ _('Pause motion') }}</label>
+</main>
+{% include('footer', { blank_page: true }) %}
